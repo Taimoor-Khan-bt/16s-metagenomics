@@ -22,20 +22,38 @@ git status --short          # no participant file should appear
 git diff --cached --stat    # review every staged file
 ```
 
-## Known history exposure
+## History rewrite, 2026-12-30
 
 Earlier commits of this repository contained participant first names alongside
 age, sex, weight, BMI z-scores, haemoglobin, anaemia status and dental caries
-scores for 84 children (`config/org-metadata.csv`,
-`KMU_Shahzad_2024_metadata.csv` and related files). Those files are no longer in
-the working tree, but **deleting a file does not remove it from git history**:
-every blob stays reachable by commit SHA until the history is rewritten and the
-remote's unreferenced objects are purged.
+scores for 84 children. The repository was public, and those files were
+fetchable without authentication.
 
-Treat that data as having been publicly disclosed while the repository was
-public. Removing it properly requires rewriting history (`git filter-repo`), a
-force push, and asking GitHub Support to expunge the stale objects — and
-notifying whoever is accountable for the study's data governance.
+The repository was made private, then its history was rewritten with
+`git filter-repo` to purge every affected path and string, and force-pushed.
+Verified afterwards: none of the 84 names appears in any blob of any commit,
+and none of the purged paths appears in any tree.
+
+Purged from all history:
+
+- `config/org-metadata.csv`, `KMU_Shahzad_2024_metadata.csv` — names with
+  health attributes
+- `config/metadata.tsv`, `config/metadata-2.tsv`, `config/.kdrl-*.tsv`,
+  `config/samples.tsv`, `config/samples_kmu_shahzad.tsv` — sample sheets and
+  participant metadata
+- `HF_metadata.csv`, `metadata.csv`, `HF/` — data from an unrelated study
+- `docs/references/`, `KMU_Shahzad/` — provider report and reference article
+- `.snakemake/`, run logs, `config/config.yaml` — build and run artefacts
+- Two participant names in a results table in `docs/qiime2_manual_run.md`
+
+Residual risk, which a rewrite does not address:
+
+- GitHub keeps unreferenced objects fetchable by commit SHA after a force push.
+  Ask GitHub Support to purge them, quoting the repository name.
+- Anything that mirrored or indexed the repository while it was public still
+  holds the data. A rewrite cannot reach those copies.
+- The data should be treated as having been disclosed. Whoever is accountable
+  for the study's data governance needs to know.
 
 ## De-identification
 
