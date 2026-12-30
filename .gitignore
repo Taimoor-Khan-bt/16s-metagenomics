@@ -96,3 +96,25 @@ refs/
 *.qza
 *.qzv
 docs/methodology_*.txt
+
+# Simulated end-to-end test data (regenerate: python tests/make_test_data.py)
+data/simulated/
+
+# ── Human-subject data: never commit ─────────────────────────────────────────
+# Real sample sheets and participant metadata stay local. Commit only the
+# de-identified ex-*.tsv examples. (Participant names and health attributes were
+# committed here historically; see docs/DATA_HANDLING.md.)
+config/samples.tsv
+config/metadata.tsv
+config/metadata-*.tsv
+config/.kdrl-*
+config/*-metadata.csv
+config/samples_*.tsv
+config/kmu_*.yaml
+*_metadata.csv
+metadata.csv
+!config/ex-samples.tsv
+!config/ex-metadata.tsv
+
+# Reference documents and provider reports (large binaries, not needed to run)
+docs/references/

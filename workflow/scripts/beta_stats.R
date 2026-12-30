@@ -64,6 +64,10 @@ dir.create(out_dir, recursive = TRUE, showWarnings = FALSE)
 # ── Load data (Defensive Loading) ─────────────────────────────────────────────
 meta <- read.table(metadata_file, header = TRUE, sep = "\t",
                    comment.char = "", row.names = 1, check.names = FALSE, quote = "")
+# The "#q2:types" row makes read.table() load numeric columns as text, which would
+# turn a covariate such as age into one category per value. Restore real types.
+meta <- meta[!grepl("^#", rownames(meta)), , drop = FALSE]
+meta[] <- lapply(meta, function(x) type.convert(as.character(x), as.is = TRUE))
 
 raw_tab <- read.table(table_tsv, header = TRUE, sep = "\t",
                       skip = 1, row.names = 1, check.names = FALSE, 
@@ -110,7 +114,7 @@ run_permanova_full <- function(dist_obj, label, metadata) {
   formula_str <- paste("dist_obj ~", paste(all_terms, collapse = " + "))
 
   result <- tryCatch({
-    perm <- adonis2(as.formula(formula_str), data = metadata, permutations = 999)
+    perm <- adonis2(as.formula(formula_str), data = metadata, permutations = 999, by = "margin")
     perm_df         <- as.data.frame(perm)
     perm_df$term    <- rownames(perm_df)
     perm_df$metric  <- label
@@ -196,7 +200,7 @@ if (length(grp_levels_pw) > 2) {
       meta_sub <- meta[idx, , drop = FALSE]
       dm_sub   <- as.dist(as.matrix(dm)[idx, idx])
       tryCatch({
-        perm_pw <- adonis2(dm_sub ~ meta_sub[[group_col]], permutations = 999)
+        perm_pw <- adonis2(dm_sub ~ meta_sub[[group_col]], permutations = 999, by = "terms")
         row     <- as.data.frame(perm_pw)[rownames(as.data.frame(perm_pw)) == "meta_sub[[group_col]]", , drop = FALSE]
         data.frame(
           metric     = dm_name,

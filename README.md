@@ -66,6 +66,12 @@ bash setup.sh                  # checks Docker, pulls QIIME 2 image
 #    a) config/samples.tsv    — one row per sample: sample_id | r1 | r2
 #    b) config/metadata.tsv   — QIIME 2 metadata (#SampleID header)
 #    c) config/config.yaml    — analysis parameters (see config_template.yaml)
+#
+#    Start from the de-identified examples; the real files are gitignored,
+#    because participant data must never be committed (docs/DATA_HANDLING.md):
+cp config/ex-samples.tsv  config/samples.tsv
+cp config/ex-metadata.tsv config/metadata.tsv
+cp config/config_template.yaml config/config.yaml
 
 # 3. Run
 mamba activate snakemake
@@ -530,3 +536,50 @@ available at [https://docs.qiime2.org/2024.10/data-resources/](https://docs.qiim
 | vegan | ≥2.6 | Oksanen et al. (2022) |
 | ggtree | ≥3.x | Yu et al., Mol Biol Evol (2017) |
 | Snakemake | ≥9 | Mölder et al., F1000Research (2021) |
+---
+
+## Environment Setup
+
+Two conda environments, built from the files in `envs/`, keep the Snakemake/R
+stack separate from PICRUSt2 (which pins older scientific Python):
+
+```bash
+mamba env create -f envs/pipeline.yml   # snakemake, R stack, krona  -> env "16s-metagenomics"
+mamba env create -f envs/picrust2.yml   # picrust2                   -> env "picrust2"
+docker pull quay.io/qiime2/amplicon:2024.10
+```
+
+QIIME 2 is never installed into a conda environment — every QIIME 2 step runs in
+the pinned Docker image. Activate only the pipeline environment to run:
+
+```bash
+mamba activate 16s-metagenomics
+snakemake all_extended --cores all --snakefile workflow/Snakefile \
+  --configfile config/config.yaml
+```
+
+### End-to-end test
+
+`tests/make_test_data.py` simulates a 12-sample paired-end V4 study from real 16S
+reference sequences, with 10 genera deliberately enriched 8x in one group. Running
+the pipeline on it exercises every rule and checks the result against a known answer:
+
+```bash
+python tests/make_test_data.py \
+  "$CONDA_PREFIX/../picrust2/lib/python3.13/site-packages/picrust2/default_files/bacteria/bac_ref/bac_ref.fna" \
+  data/simulated
+snakemake all_extended --cores all --snakefile workflow/Snakefile \
+  --configfile tests/config.yaml
+```
+
+A healthy run recovers all 60 simulated ASVs exactly, places the 10 enriched taxa
+at the top of the Case/Control fold-change ranking, and reports PERMANOVA on the
+group term as significant.
+
+### Known limitation: ANCOM-BC covariates
+
+`qiime composition ancombc` (2024.10) assigns a reference level to every term in
+`analysis.ancombc_formula` and fails in R if a term is numeric. Bin numeric
+variables (e.g. `Age` -> `Age_Group`) before putting them in that formula; the
+Snakefile now checks this up front and reports it before any work begins.
+Numeric covariates remain valid in `analysis.covariates`, which feeds the GLM.

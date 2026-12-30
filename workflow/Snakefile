@@ -32,6 +32,42 @@ SAMPLES    = SAMPLES_DF.index.tolist()
 if not SAMPLES:
     raise ValueError(f"No samples found in {config['samples']}")
 
+# ── Validate the ANCOM-BC formula against metadata column types ───────────────
+# q2-composition assigns a reference level to every term in the formula, so a
+# numeric term (e.g. Age) makes `qiime composition ancombc` fail inside R with an
+# opaque "return code 1". Catch it here, before hours of upstream work.
+def _validate_ancombc_formula():
+    import re
+    formula = config.get("analysis", {}).get("ancombc_formula")
+    if not formula:
+        return
+    meta_path = config.get("metadata_file") or config.get("metadata")
+    if not meta_path or not os.path.exists(meta_path):
+        return
+    meta = pd.read_table(meta_path, dtype=str)
+    types_row = meta[meta.iloc[:, 0].astype(str).str.strip() == "#q2:types"]
+    terms = [t.strip() for t in re.split(r"[+*:]", formula) if t.strip()]
+    numeric, missing = [], []
+    for term in terms:
+        if term not in meta.columns:
+            missing.append(term)
+        elif not types_row.empty and str(types_row.iloc[0][term]).strip().lower() == "numeric":
+            numeric.append(term)
+    if missing:
+        raise ValueError(
+            f"analysis.ancombc_formula references column(s) absent from {meta_path}: "
+            f"{missing}. Available: {list(meta.columns[1:])}"
+        )
+    if numeric:
+        raise ValueError(
+            f"analysis.ancombc_formula contains numeric column(s) {numeric}, which "
+            "qiime composition ancombc cannot use as covariates. Bin them into "
+            "categories (e.g. Age -> Age_Group) and use the categorical column here. "
+            "Numeric covariates remain valid in analysis.covariates for the GLM."
+        )
+
+_validate_ancombc_formula()
+
 OUT           = config["output_dir"]
 ALPHA_METRICS = config["diversity"]["alpha_metrics"]
 BETA_METRICS  = config["diversity"]["beta_metrics"]

@@ -1,0 +1,37 @@
+# Snakemake + R + Krona. QIIME 2 itself runs in Docker and is NOT installed here.
+# Create with: mamba env create -f envs/pipeline.yml
+name: 16s-metagenomics
+channels:
+  - conda-forge
+  - bioconda
+  - nodefaults
+dependencies:
+  - python=3.12
+  - snakemake-minimal>=9
+  - pandas
+  - pyyaml
+  - graphviz
+  - krona
+  - r-base>=4.3
+  - r-ape
+  - r-broom
+  - r-compositions
+  - r-dplyr
+  - r-dunn.test
+  - r-ggnewscale
+  - r-ggplot2
+  - r-ggpubr
+  - r-ggrepel
+  - r-ggsci
+  - r-patchwork
+  - r-rcolorbrewer
+  - r-scales
+  - r-tibble
+  - r-tidyr
+  - r-upsetr
+  - r-vegan
+  - bioconductor-ggtree
+  - bioconductor-ggtreeextra
+  - bioconductor-microbiomemarker
+  - bioconductor-phyloseq
+  - bioconductor-treeio

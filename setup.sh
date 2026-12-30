@@ -11,6 +11,11 @@
 #   6. Config file validation
 #   7. Pipeline dry-run
 #
+# Prefer the declarative environments:
+#   mamba env create -f envs/pipeline.yml
+#   mamba env create -f envs/picrust2.yml
+# This script installs the same tools imperatively and verifies the result.
+#
 # Usage: bash setup.sh [--skip-picrust] [--skip-r] [--skip-krona]
 # =============================================================================
 
@@ -77,7 +82,8 @@ ok "QIIME 2 test: $VER"
 # ─────────────────────────────────────────────────────────────────────────────
 section "2 / 7  Snakemake"
 
-QIIME2_ENV="qiime2"
+# Environment created by envs/pipeline.yml; override with PIPELINE_ENV=<name>.
+QIIME2_ENV="${PIPELINE_ENV:-16s-metagenomics}"
 
 if mamba run -n "$QIIME2_ENV" snakemake --version &>/dev/null 2>&1; then
   SM_VER=$(mamba run -n "$QIIME2_ENV" snakemake --version 2>/dev/null)
@@ -206,8 +212,24 @@ fi
 # ─────────────────────────────────────────────────────────────────────────────
 section "6 / 7  Config validation"
 
+# ── Resolve input paths from the active config ───────────────────────────────
+# Real sample sheets and participant metadata are not tracked in git (see
+# .gitignore), so never assume config/samples.tsv or config/metadata.tsv exist.
+# Read whichever config is in play and fall back to the shipped examples.
+ACTIVE_CFG="config/config.yaml"; [[ -f "$ACTIVE_CFG" ]] || ACTIVE_CFG="config/config_template.yaml"
+# Parsed with sed, not PyYAML: preflight must run before any environment exists.
+cfg_value() {  # cfg_value <key> <default>
+  local v
+  v=$(sed -nE "s/^[[:space:]]*$1[[:space:]]*:[[:space:]]*[\"']?([^\"'#]+)[\"']?.*/\1/p" \
+        "$ACTIVE_CFG" 2>/dev/null | head -1 | sed -E 's/[[:space:]]+$//')
+  echo "${v:-$2}"
+}
+SAMPLES_TSV=$(cfg_value samples config/samples.tsv)
+METADATA_TSV=$(cfg_value metadata_file config/metadata.tsv)
+
 ALL_OK=true
-for f in config/config_template.yaml config/samples.tsv config/metadata.tsv; do
+for f in config/config_template.yaml config/ex-samples.tsv config/ex-metadata.tsv \
+         "$SAMPLES_TSV" "$METADATA_TSV"; do
   if [[ -f "$f" ]]; then
     ok "Found: $f"
   else
@@ -229,11 +251,11 @@ else
 fi
 
 # Check that sample FASTQ files exist
-if [[ -f "config/samples.tsv" ]]; then
+if [[ -f "$SAMPLES_TSV" ]]; then
   python3 -c "
 import sys
 missing = []
-with open('config/samples.tsv') as f:
+with open('$SAMPLES_TSV') as f:
     for i, line in enumerate(f):
         line = line.strip()
         if i == 0 or not line or line.startswith('#'): continue

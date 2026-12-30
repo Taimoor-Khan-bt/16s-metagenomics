@@ -24,7 +24,7 @@ rule picrust2_pipeline:
         # PATH UPDATE: PICRUSt2 creates 'EC_metagenome_out' and 'pathways_out'
         pathways = f"{_PICRUST}/pathways_out/path_abun_unstrat.tsv.gz",
         ec       = f"{_PICRUST}/EC_metagenome_out/pred_metagenome_unstrat.tsv.gz",
-        nsti_gz  = f"{_PICRUST}/marker_predicted_and_nsti.tsv.gz",
+        nsti_gz  = f"{_PICRUST}/EC_metagenome_out/weighted_nsti.tsv.gz",
     params:
         out_dir  = _PICRUST,
         picrust_env = config["picrust"]["env"],
@@ -50,11 +50,11 @@ rule picrust2_decompress:
     input:
         pathways = f"{_PICRUST}/pathways_out/path_abun_unstrat.tsv.gz",
         ec       = f"{_PICRUST}/EC_metagenome_out/pred_metagenome_unstrat.tsv.gz",
-        nsti     = f"{_PICRUST}/marker_predicted_and_nsti.tsv.gz",
+        nsti     = f"{_PICRUST}/EC_metagenome_out/weighted_nsti.tsv.gz",
     output:
         pathways_tsv = f"{_PICRUST}/pathways_out/path_abun_unstrat.tsv",
         ec_tsv       = f"{_PICRUST}/EC_metagenome_out/pred_metagenome_unstrat.tsv",
-        nsti_tsv     = f"{_PICRUST}/marker_predicted_and_nsti.tsv",
+        nsti_tsv     = f"{_PICRUST}/EC_metagenome_out/weighted_nsti.tsv",
     shell:
         """
         gunzip -kf '{input.pathways}'
@@ -72,7 +72,7 @@ rule r_picrust2_differential:
     input:
         pathways = f"{_PICRUST}/pathways_out/path_abun_unstrat.tsv",
         metadata = config["metadata_file"],
-        nsti_tsv = f"{_PICRUST}/marker_predicted_and_nsti.tsv",
+        nsti_tsv = f"{_PICRUST}/EC_metagenome_out/weighted_nsti.tsv",
     output:
         results               = f"{_PICRUST}/pathway_differential.tsv",
         nsti_summary          = f"{_PICRUST}/nsti_summary.tsv",
@@ -102,6 +102,7 @@ rule r_picrust2_differential:
             '{params.strategy}' \
             '{params.dual_plots}' \
             '{input.nsti_tsv}' \
+            '{params.nsti_max}' \
             2>&1 | tee {log}
         mv '{params.out_dir}/pathway_plots.pdf'             '{output.plots}'
         mv '{params.out_dir}/pathway_plots_raw.pdf'         '{output.plots_raw}'

@@ -230,6 +230,7 @@ rule r_core_microbiome:
         table_tsv = f"{OUT}/exported/feature_table_filtered/feature-table.tsv",
         taxonomy  = f"{OUT}/exported/taxonomy/taxonomy.tsv",
         metadata  = config["metadata_file"],
+        lefse_tsv = f"{OUT}/differential/lefse_results.tsv",  # read by the script to flag differential core taxa
     output:
         stats     = f"{_CORE}/core_stats.tsv",
         plots     = f"{OUT_VIZ}/core_microbiome/core_plots.pdf",

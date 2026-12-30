@@ -117,7 +117,7 @@ rule r_tree_plots:
         taxonomy_tsv = f"{OUT}/exported/taxonomy/taxonomy.tsv",
         table_tsv    = f"{OUT}/exported/feature_table_filtered/feature-table.tsv",
         metadata_tsv = config["metadata_file"],
-        # LEfSe results are optional — script handles missing file gracefully
+        lefse_tsv    = f"{OUT}/differential/lefse_results.tsv",
     output:
         plot01     = f"{OUT_VIZ}/phylogeny/01_tree_basic.pdf",
         plot02     = f"{OUT_VIZ}/phylogeny/02_tree_abundance_heatmap.pdf",
@@ -131,7 +131,6 @@ rule r_tree_plots:
         plot05_png = f"{OUT_VIZ}/phylogeny/05_tree_circular.png",
     params:
         group_col = config["analysis"]["group_column"],
-        lefse_tsv = f"{OUT}/differential/lefse_results.tsv",
         out_dir   = f"{OUT_VIZ}/phylogeny",
     log:
         f"{OUT}/logs/r_tree_plots.log",
@@ -144,7 +143,7 @@ rule r_tree_plots:
             '{input.table_tsv}' \
             '{input.metadata_tsv}' \
             '{params.group_col}' \
-            '{params.lefse_tsv}' \
+            '{input.lefse_tsv}' \
             '{params.out_dir}' \
             2>&1 | tee {log}
         """

@@ -64,7 +64,9 @@ grp  <- meta[[group_col]]
 lvls <- levels(grp)
 
 # ── NSTI filtering ─────────────────────────────────────────────────────────
-nsti_max <- 2.0  # samples with mean NSTI >= this are excluded
+nsti_max <- if (length(args) >= 8) suppressWarnings(as.numeric(args[8])) else 2.0
+if (is.na(nsti_max)) nsti_max <- Inf  # null in config = no filtering
+# samples with mean NSTI >= this are excluded
 if (!is.null(nsti_file) && file.exists(nsti_file)) {
   nsti_tab <- tryCatch(
     read.table(nsti_file, header = TRUE, sep = "\t",
@@ -72,8 +74,8 @@ if (!is.null(nsti_file) && file.exists(nsti_file)) {
     error = function(e) { message("NSTI file unreadable: ", e$message); NULL }
   )
   if (!is.null(nsti_tab)) {
-    # PICRUSt2 NSTI column is named "metadata_NSTI" in marker_predicted_and_nsti.tsv
-    nsti_col <- if ("metadata_NSTI" %in% colnames(nsti_tab)) "metadata_NSTI"
+    # weighted_nsti.tsv: one abundance-weighted NSTI per sample
+    nsti_col <- if ("weighted_NSTI" %in% colnames(nsti_tab)) "weighted_NSTI"
                else colnames(nsti_tab)[1]
     nsti_vals <- setNames(as.numeric(nsti_tab[[nsti_col]]), rownames(nsti_tab))
     nsti_summary <- data.frame(

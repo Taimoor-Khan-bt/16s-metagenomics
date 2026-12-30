@@ -67,6 +67,10 @@ dir.create(out_dir, recursive = TRUE, showWarnings = FALSE)
 # ── Load data ─────────────────────────────────────────────────────────────────
 meta <- read.table(metadata_file, header = TRUE, sep = "\t",
                    comment.char = "", row.names = 1, check.names = FALSE)
+# The "#q2:types" row makes read.table() load numeric columns as text, which would
+# turn a covariate such as age into one category per value. Restore real types.
+meta <- meta[!grepl("^#", rownames(meta)), , drop = FALSE]
+meta[] <- lapply(meta, function(x) type.convert(as.character(x), as.is = TRUE))
 
 # Discover all exported alpha diversity metrics dynamically so that
 # metrics added in config (e.g. simpson, chao1) are automatically included.

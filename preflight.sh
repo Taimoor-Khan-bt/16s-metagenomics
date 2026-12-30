@@ -22,7 +22,8 @@ fail() { echo -e "  ${RED}[FAIL]${NC} $*";   ((FAIL++));  }
 section() { echo -e "\n${BLUE}${BOLD}── $* ──${NC}"; }
 fix()  { FIXES+=("$*"); }
 
-QIIME2_ENV="qiime2"
+# Environment created by envs/pipeline.yml; override with PIPELINE_ENV=<name>.
+QIIME2_ENV="${PIPELINE_ENV:-16s-metagenomics}"
 PICRUST_ENV=$(python3 -c "
 import yaml
 try:
@@ -226,7 +227,23 @@ fi
 section "Config & input files"
 # ─────────────────────────────────────────────────────────────────────────────
 
-for f in config/config_template.yaml config/samples.tsv config/metadata.tsv; do
+# ── Resolve input paths from the active config ───────────────────────────────
+# Real sample sheets and participant metadata are not tracked in git (see
+# .gitignore), so never assume config/samples.tsv or config/metadata.tsv exist.
+# Read whichever config is in play and fall back to the shipped examples.
+ACTIVE_CFG="config/config.yaml"; [[ -f "$ACTIVE_CFG" ]] || ACTIVE_CFG="config/config_template.yaml"
+# Parsed with sed, not PyYAML: preflight must run before any environment exists.
+cfg_value() {  # cfg_value <key> <default>
+  local v
+  v=$(sed -nE "s/^[[:space:]]*$1[[:space:]]*:[[:space:]]*[\"']?([^\"'#]+)[\"']?.*/\1/p" \
+        "$ACTIVE_CFG" 2>/dev/null | head -1 | sed -E 's/[[:space:]]+$//')
+  echo "${v:-$2}"
+}
+SAMPLES_TSV=$(cfg_value samples config/samples.tsv)
+METADATA_TSV=$(cfg_value metadata_file config/metadata.tsv)
+
+for f in config/config_template.yaml config/ex-samples.tsv config/ex-metadata.tsv \
+         "$SAMPLES_TSV" "$METADATA_TSV"; do
   if [[ -f "$f" ]]; then
     LINES=$(wc -l < "$f")
     pass "$f ($LINES lines)"
@@ -240,7 +257,7 @@ done
 CLF=$(python3 -c "
 import yaml
 try:
-    c = yaml.safe_load(open('config/config_template.yaml'))
+    c = yaml.safe_load(open('$ACTIVE_CFG'))
     print(c.get('classifier','refs/silva-138-99-nb-classifier.qza'))
 except: print('refs/silva-138-99-nb-classifier.qza')
 " 2>/dev/null || echo "refs/silva-138-99-nb-classifier.qza")
@@ -253,7 +270,7 @@ else
 fi
 
 # Sample FASTQ files
-if [[ -f "config/samples.tsv" ]]; then
+if [[ -f "$SAMPLES_TSV" ]]; then
   MISSING_FQ=0
   
   # The '|| [ -n "$r1" ]' ensures the last line is read even without a newline
@@ -271,25 +288,25 @@ if [[ -f "config/samples.tsv" ]]; then
       pass "FASTQ $sid: $r1 ($SIZE)"
     else
       fail "FASTQ $sid: $r1 — NOT FOUND"
-      fix "Check path for sample $sid in config/samples.tsv"
+      fix "Check path for sample $sid in $SAMPLES_TSV"
       ((MISSING_FQ++))
     fi
-  done < config/samples.tsv
+  done < "$SAMPLES_TSV"
 fi
 
 # Metadata columns
-if [[ -f "config/metadata.tsv" && -f "config/config_template.yaml" ]]; then
+if [[ -f "$METADATA_TSV" && -f "$ACTIVE_CFG" ]]; then
   python3 -c "
 import yaml, csv, sys
 
-with open('config/config_template.yaml') as f:
+with open('$ACTIVE_CFG') as f:
     cfg = yaml.safe_load(f)
 
 group_col = cfg.get('analysis', {}).get('group_column') or \
             cfg.get('metadata', {}).get('group_column', '')
 covariates = cfg.get('analysis', {}).get('covariates', [])
 
-with open('config/metadata.tsv') as f:
+with open('$METADATA_TSV') as f:
     reader = csv.DictReader(f, delimiter='\t')
     header = reader.fieldnames or []
     rows = list(reader)
@@ -314,7 +331,7 @@ for c in checks:
       pass "${line#OK: }"
     elif [[ "$line" == MISSING* ]]; then
       fail "$line"
-      fix "Add column '$(echo "$line" | grep -oP '\".*?\"' | head -1 | tr -d '"')' to config/metadata.tsv"
+      fix "Add column '$(echo "$line" | grep -oP '\".*?\"' | head -1 | tr -d '"')' to $METADATA_TSV"
     fi
   done
 fi

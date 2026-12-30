@@ -129,6 +129,7 @@ rule krona_multisample:
         collapse_tsvs  = expand(f"{_COMP}/{{level}}_relfreq.tsv", level=_KRONA_LEVELS),
         alpha_shannon  = f"{OUT}/exported/alpha_diversity/shannon/alpha-diversity.tsv",
         alpha_obs_feat = f"{OUT}/exported/alpha_diversity/observed_features/alpha-diversity.tsv",
+        lefse_tsv      = f"{OUT}/differential/lefse_results.tsv",
     output:
         all_samples = f"{_KRONA_VIZ}/krona_all_samples.html",
         level_htmls = [f"{_KRONA_VIZ}/krona_level{l}_{_KRONA_LEVEL_NAMES.get(l, l)}.html"
@@ -136,7 +137,6 @@ rule krona_multisample:
     params:
         out_dir       = _KRONA_VIZ,
         alpha_dir     = f"{OUT}/exported/alpha_diversity",
-        lefse_tsv     = f"{OUT}/differential/lefse_results.tsv",
         krona_env     = config.get("krona", {}).get("krona_env", ""),
         per_sample    = "--per-sample" if config.get("krona", {}).get("per_sample", True) else "",
         metadata_file = config["metadata_file"],
@@ -154,7 +154,7 @@ rule krona_multisample:
             --table      '{input.table_tsv}' \
             --metadata   '{params.metadata_file}' \
             --alpha-dir  '{params.alpha_dir}' \
-            --lefse      '{params.lefse_tsv}' \
+            --lefse      '{input.lefse_tsv}' \
             --out-dir    '{params.out_dir}' \
             --krona-env  '{params.krona_env}' \
             {params.per_sample} \

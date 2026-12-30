@@ -1,0 +1,9 @@
+# PICRUSt2 pins old scientific Python packages, so it gets its own environment.
+# Create with: mamba env create -f envs/picrust2.yml
+name: picrust2
+channels:
+  - conda-forge
+  - bioconda
+  - nodefaults
+dependencies:
+  - picrust2>=2.5
