@@ -48,8 +48,9 @@ Purged from all history:
 
 Residual risk, which a rewrite does not address:
 
-- GitHub keeps unreferenced objects fetchable by commit SHA after a force push.
-  Ask GitHub Support to purge them, quoting the repository name.
+- GitHub kept the unreferenced objects fetchable by commit SHA after the force
+  push. GitHub Support purged them on request; confirmed on 2026-12-30, when all
+  six pre-rewrite commit SHAs began returning 422 and the raw endpoints 404.
 - Anything that mirrored or indexed the repository while it was public still
   holds the data. A rewrite cannot reach those copies.
 - The data should be treated as having been disclosed. Whoever is accountable
